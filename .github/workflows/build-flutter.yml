@@ -1,12 +1,13 @@
 name: Build Flutter App
 
+# Flutter sources are not currently committed. Avoid guaranteed failures on
+# unrelated pushes; this workflow becomes relevant again with flutter_app/.
 on:
   push:
-    branches: [ main, master, develop ]
-    tags:
-      - 'v*'
+    paths: [ 'flutter_app/**' ]
   pull_request:
-    branches: [ main, master ]
+    paths: [ 'flutter_app/**' ]
+  workflow_dispatch:
 
 env:
   FLUTTER_VERSION: '3.16.0'

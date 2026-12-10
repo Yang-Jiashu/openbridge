@@ -746,8 +746,8 @@
 
                 <div class="input-group">
                     <label class="input-label" data-i18n="apiKey">API密钥</label>
-                    <input type="password" class="input-field" id="apiKey" placeholder="your-api-key">
-                    <div class="input-hint" data-i18n="apiKeyHint">用于安全认证（在服务器.env中设置）</div>
+                    <input type="password" class="input-field" id="apiKey" placeholder="your-api-key" autocomplete="off">
+                    <div class="input-hint" data-i18n="apiKeyHint">与服务端 .env 中的 API_KEY 一致，仅保存在当前会话</div>
                 </div>
 
                 <div class="input-group">
@@ -872,7 +872,8 @@
                 serverUrl: '服务器地址',
                 serverHint: '输入PC服务器的IP或域名',
                 apiKey: 'API密钥',
-                apiKeyHint: '用于安全认证（在服务器.env中设置）',
+                apiKeyHint: '与服务端 .env 中的 API_KEY 一致，仅保存在当前会话',
+                enterApiKey: '请输入 API Key',
                 language: '语言',
                 testConnection: '测试连接',
                 saveConfig: '保存配置',
@@ -911,7 +912,8 @@
                 serverUrl: 'Server URL',
                 serverHint: 'Enter PC server IP or domain',
                 apiKey: 'API Key',
-                apiKeyHint: 'For security (set in server .env)',
+                apiKeyHint: 'Must match API_KEY in the server .env; kept only for this session',
+                enterApiKey: 'Please enter the API key',
                 language: 'Language',
                 testConnection: 'Test Connection',
                 saveConfig: 'Save Config',
@@ -944,14 +946,11 @@ What would you like to do?`,
 
         // 获取请求头
         function getHeaders() {
-            const headers = {
+            return {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-API-Key': sessionStorage.getItem('openbridge_api_key') || ''
             };
-            if (config.apiKey) {
-                headers['X-API-Key'] = config.apiKey;
-            }
-            return headers;
         }
         
         // 初始化
@@ -1033,8 +1032,14 @@ What would you like to do?`,
         
         // 加载配置
         function loadConfig() {
+            // 迁移旧版本持久化的密钥，之后只在当前标签页会话中保存。
+            if (config.apiKey) {
+                sessionStorage.setItem('openbridge_api_key', config.apiKey);
+                delete config.apiKey;
+                localStorage.setItem('serverConfig', JSON.stringify(config));
+            }
             document.getElementById('serverUrl').value = config.serverUrl || '';
-            document.getElementById('apiKey').value = config.apiKey || '';
+            document.getElementById('apiKey').value = sessionStorage.getItem('openbridge_api_key') || '';
 
             // 设置语言按钮
             document.querySelectorAll('.lang-btn').forEach(btn => {
@@ -1053,13 +1058,17 @@ What would you like to do?`,
                 showToast(i18n[currentLang].enterServerUrl, 'error');
                 return;
             }
+            if (!apiKey) {
+                showToast(i18n[currentLang].enterApiKey, 'error');
+                return;
+            }
 
             config = {
                 serverUrl: serverUrl,
-                apiKey: apiKey,
                 language: currentLang
             };
 
+            sessionStorage.setItem('openbridge_api_key', apiKey);
             localStorage.setItem('serverConfig', JSON.stringify(config));
             localStorage.setItem('language', currentLang);
 
@@ -1071,11 +1080,17 @@ What would you like to do?`,
         // 测试连接
         async function testConnection() {
             const serverUrl = document.getElementById('serverUrl').value.trim();
+            const apiKey = document.getElementById('apiKey').value.trim();
             
             if (!serverUrl) {
                 showToast(i18n[currentLang].enterServerUrl, 'error');
                 return;
             }
+            if (!apiKey) {
+                showToast(i18n[currentLang].enterApiKey, 'error');
+                return;
+            }
+            sessionStorage.setItem('openbridge_api_key', apiKey);
             
             const btn = document.getElementById('testBtn');
             btn.disabled = true;
@@ -1085,7 +1100,7 @@ What would you like to do?`,
             
             try {
                 const startTime = Date.now();
-                const response = await fetch(serverUrl + '/api/health', {
+                const response = await fetch(serverUrl + '/api/config', {
                     method: 'GET',
                     headers: getHeaders()
                 });
@@ -1181,10 +1196,10 @@ What would you like to do?`,
                 
                 const data = await response.json();
                 
-                if (data.success) {
+                if (response.ok && typeof data.response === 'string') {
                     addMessage(data.response, 'ai');
                 } else {
-                    addMessage('错误: ' + (data.error || '未知错误'), 'ai');
+                    addMessage('错误: ' + (data.message || data.error || '未知错误'), 'ai');
                 }
             } catch (error) {
                 addMessage('连接失败: ' + error.message + '\n\n请检查:\n1. 服务器是否启动\n2. 网络连接是否正常\n3. 服务器地址是否正确', 'ai');
@@ -1266,7 +1281,7 @@ What would you like to do?`,
             try {
                 const response = await fetch(config.serverUrl + '/api/execute', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: getHeaders(),
                     body: JSON.stringify({ command: command })
                 });
                 
