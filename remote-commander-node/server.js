@@ -18,9 +18,13 @@ const app = express();
 const PORT = process.env.PORT || 8000;
 const MOCK_MODE = process.env.MOCK_MODE === 'true' || !Opencode;
 
-// 安全配置
-const API_KEY = process.env.API_KEY || 'openbridge-default-key-change-me';
-const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS?.split(',') || ['*'];
+// 安全配置：不内置默认密钥，避免部署后忘记更换。
+const API_KEY = process.env.API_KEY;
+if (!API_KEY) {
+    console.error('Missing API_KEY. Copy .env.example to .env and set a unique API_KEY before starting.');
+    process.exit(1);
+}
+const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean) || ['*'];
 
 // CORS配置
 app.use(cors({
@@ -34,7 +38,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // API密钥认证中间件
 const authenticateApiKey = (req, res, next) => {
-    const clientKey = req.headers['x-api-key'] || req.query.apiKey;
+    // 只从请求头读取，避免密钥进入 URL、访问日志和浏览器历史。
+    const clientKey = req.headers['x-api-key'];
     
     if (clientKey !== API_KEY) {
         console.warn(`[Security] Unauthorized access attempt from ${req.ip}`);
@@ -93,8 +98,11 @@ app.get('/api/config', authenticateApiKey, (req, res) => {
 
 // 聊天接口（需要认证）
 app.post('/api/chat', authenticateApiKey, async (req, res) => {
-    const userMessage = req.body.message;
-    console.log(`[Chat] Received: ${userMessage}`);
+    const userMessage = req.body?.message;
+    if (typeof userMessage !== 'string' || !userMessage.trim()) {
+        return res.status(400).json({ error: 'Bad Request', message: 'message must be a non-empty string.' });
+    }
+    console.log(`[Chat] Received ${userMessage.length} characters.`);
 
     // Mock 模式
     if (!client || MOCK_MODE) {
@@ -145,10 +153,13 @@ app.post('/api/chat', authenticateApiKey, async (req, res) => {
 
 // 执行命令接口（需要认证）
 app.post('/api/execute', authenticateApiKey, async (req, res) => {
-    const { command } = req.body;
-    console.log(`[Execute] Command: ${command}`);
+    const command = req.body?.command;
+    if (typeof command !== 'string' || !command.trim()) {
+        return res.status(400).json({ error: 'Bad Request', message: 'command must be a non-empty string.' });
+    }
+    console.log(`[Execute] Mock command requested: ${command}`);
     
-    // 安全：只允许白名单命令
+    // 当前仅演示白名单校验，不真实执行命令。
     const allowedCommands = ['ls', 'pwd', 'echo', 'cat', 'ps', 'top', 'df', 'free', 'whoami', 'date', 'uname'];
     const cmdBase = command.split(' ')[0];
     
@@ -199,6 +210,6 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log(`\n📖 Usage:`);
     console.log(`   Health:  GET  http://YOUR_IP:${PORT}/api/health`);
     console.log(`   Chat:    POST http://YOUR_IP:${PORT}/api/chat`);
-    console.log(`   Headers: X-API-Key: ${API_KEY}`);
-    console.log(`\n⚠️  Security: Change default API_KEY in .env file!\n`);
+    console.log('   Headers: X-API-Key: <your-configured-key>');
+    console.log(`\n⚠️  Security: Keep the service on a trusted network and protect your API_KEY.\n`);
 });

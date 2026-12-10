@@ -36,12 +36,22 @@
 
         header {
             background-color: #000000;
-            padding: 15px;
-            text-align: center;
+            padding: max(10px, env(safe-area-inset-top)) 15px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
             font-weight: 600;
             font-size: 1.1rem;
             border-bottom: 1px solid #333;
-            padding-top: env(safe-area-inset-top); /* 适配刘海屏 */
+        }
+
+        #api-key-input {
+            flex: 0 1 220px;
+            width: 55%;
+            padding: 9px 12px;
+            font-size: 14px;
+            border-radius: 10px;
         }
 
         #chat-container {
@@ -159,10 +169,13 @@
     </style>
 </head>
 <body>
-    <header>PC Commander</header>
+    <header>
+        <span>PC Commander</span>
+        <input type="password" id="api-key-input" placeholder="API Key" autocomplete="off" aria-label="API Key">
+    </header>
     
     <div id="chat-container">
-        <div class="message bot-message">Ready. OpenCode Agent is online.</div>
+        <div class="message bot-message">Enter your API key above, then send a message.</div>
     </div>
 
     <div id="install-prompt">点击添加到主屏幕</div>
@@ -200,7 +213,14 @@
         });
 
         const input = document.getElementById('message-input');
+        const apiKeyInput = document.getElementById('api-key-input');
         const chatContainer = document.getElementById('chat-container');
+
+        // 仅在当前标签页保存，关闭后清除，避免长期持久化密钥。
+        apiKeyInput.value = sessionStorage.getItem('openbridge_api_key') || '';
+        apiKeyInput.addEventListener('input', () => {
+            sessionStorage.setItem('openbridge_api_key', apiKeyInput.value);
+        });
 
         input.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') sendMessage();
@@ -219,11 +239,15 @@
             try {
                 const res = await fetch('/api/chat', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-API-Key': apiKeyInput.value
+                    },
                     body: JSON.stringify({ message: text })
                 });
                 
                 const data = await res.json();
+                if (!res.ok) throw new Error(data.message || `Request failed (${res.status})`);
                 
                 // Remove loading and show response
                 const loadingMsg = document.getElementById(loadingId);

@@ -68,7 +68,7 @@ jobs:
     - name: Rename APKs
       run: |
         mv ./artifacts/debug/app-debug.apk ./artifacts/OpenBridge_${{ github.ref_name }}_debug.apk
-        mv ./artifacts/release/app-release-unsigned.apk ./artifacts/OpenBridge_${{ github.ref_name }}_release.apk
+        mv ./artifacts/release/app-release-unsigned.apk ./artifacts/OpenBridge_${{ github.ref_name }}_release-unsigned.apk
     
     - name: Create Release
       uses: softprops/action-gh-release@v1
@@ -80,8 +80,10 @@ jobs:
           
           ### 下载
           - 📱 **Debug 版本**（测试用）: `OpenBridge_${{ github.ref_name }}_debug.apk`
-          - 📦 **Release 版本**（正式用）: `OpenBridge_${{ github.ref_name }}_release.apk`
+          - 📦 **Release 未签名版**: `OpenBridge_${{ github.ref_name }}_release-unsigned.apk`
           
+          > Release 产物当前未签名，不应作为正式签名版本分发。
+
           ### 安装说明
           1. 下载 APK 文件
           2. 在 Android 手机上安装
