@@ -73,13 +73,17 @@ jobs:
           if-no-files-found: error
 
   install:
-    needs: sign
+    needs: [build, sign]
+    # PRs never receive signing credentials. Exercise the same install check with the debug APK.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (github.event_name == 'pull_request' || needs.sign.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: signed-apk
+          name: ${{ github.event_name == 'pull_request' && 'debug-apk' || 'signed-apk' }}
       - name: Allow the runner to use KVM
         run: sudo chown "$(id -u)" /dev/kvm
       - name: Check a clean install on Android 14
@@ -87,10 +91,11 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          script: adb install OpenBridge-release.apk && adb shell pm path com.pccommander.app
+          script: adb install ./*.apk && adb shell pm path com.pccommander.app
 
   publish:
-    needs: install
+    needs: [sign, install]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write

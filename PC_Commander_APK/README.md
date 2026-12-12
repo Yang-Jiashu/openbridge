@@ -47,7 +47,7 @@ gradle assembleRelease
 
 ### GitHub Actions
 
-普通推送到主分支和涉及 Android 工程的 PR 只使用临时调试密钥自测，保留 Debug 和未签名构建产物。正式发布需先在 GitHub 仓库的 **Settings → Environments** 创建 `android-release`，将部署限制为受保护的 `v*` 标签，配置发布审核人并添加以下环境 Secrets。
+普通推送到主分支和涉及 Android 工程的 PR 只使用临时调试密钥自测，保留 Debug 和未签名构建产物。Android PR 还会在全新的 Android 14 模拟器上安装 Debug APK。正式发布需先在 GitHub 仓库的 **Settings → Environments** 创建 `android-release`，将部署限制为受保护的 `v*` 标签，配置发布审核人并添加以下环境 Secrets。
 
 | 名称 | 用途 |
 | --- | --- |
