@@ -75,7 +75,7 @@ app/build/outputs/apk/debug/app-debug.apk
 app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-正式发布前应配置自己的签名流程，不要将签名密钥或密码提交到仓库。
+正式版由 Android 工作流在推送 `v*` 标签时签名。通过验签和模拟器安装后才会上传到 Releases。未配置发布密钥时仍可构建 Debug 包，发布任务会中止。详见 [签名、安装与更新](PC_Commander_APK/README.md#release-签名)。
 
 ## 项目结构
 
